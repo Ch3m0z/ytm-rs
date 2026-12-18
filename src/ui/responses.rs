@@ -136,6 +136,9 @@ impl App {
         for cmd in self.remote.drain() {
             self.on_remote(cmd);
         }
+        for cmd in self.cast.drain() {
+            self.on_remote(cmd);
+        }
         // Playing here (not at a jam host's position): where it's left is noted.
         if self.left_from.is_none() && !self.jam.guest() && self.audio.status.started(self.generation) {
             self.left_from = self.current().map(|t| t.id.clone());
@@ -256,6 +259,12 @@ impl App {
                     self.prefetch_next();
                 }
             }
+            // Only once loaded: a song still loading starts by itself.
+            Cmd::Play if !self.playing() && !self.buffering => self.toggle(),
+            Cmd::Pause if self.playing() => self.toggle(),
+            Cmd::Play | Cmd::Pause => {}
+            Cmd::CastPlay { ids, index, start } => self.cast_play(ids, index, start),
+            Cmd::CastUpdate { ids } => self.cast_update(ids),
         }
     }
 
@@ -683,6 +692,7 @@ impl App {
             }
             // Unless something else was asked to play meanwhile; shuffled as last asked. A Play
             // asked first takes the first answer, and a queue ask after it the next.
+            Resp::CastTracks { ask, part, tracks } => self.on_cast_tracks(ask, part, tracks),
             Resp::PlayQueue { target, title, tracks } => {
                 if let Some((p, shuffled)) = &self.play_pending
                     && *p == target

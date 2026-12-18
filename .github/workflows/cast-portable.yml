@@ -1,0 +1,60 @@
+# The Windows portable build of the cast-from-phones branch: built on every push to it
+# (or by hand), tested, and attached to a prerelease of this repository. Updates of a
+# copy built here come from this repository's releases (YTM_UPDATE_REPO), and a
+# prerelease like these is never taken for one, so the copy stays as it is.
+name: Cast portable (Windows)
+
+on:
+  push:
+    branches: [cast-from-phones]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cast-portable
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      YTM_UPDATE_REPO: ${{ github.repository }}
+      ZIP: ytm-rs-portable-cast-windows-x64.zip
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cast-x64
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Test
+        run: cargo test --release --locked -- ytcast i18n settings_file remote
+
+      - name: Portable zip
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target\release\ytm-rs.exe, installer\portable.txt, README.md, LICENSE dist
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f $env:ZIP -C dist ytm-rs.exe portable.txt README.md LICENSE
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ytm-rs-portable-cast-windows-x64
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+      - name: Publish prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="cast-build-${GITHUB_RUN_NUMBER}"
+          notes="Windows portable build of the cast-from-phones branch at ${GITHUB_SHA::7}: unzip anywhere and run ytm-rs.exe. It shows up in the cast menu of the YouTube Music and YouTube apps on phones on the same network."
+          gh release create "$tag" "$ZIP" --prerelease --target "$GITHUB_SHA" --title "Cast from phones, build ${GITHUB_RUN_NUMBER}" --notes "$notes"

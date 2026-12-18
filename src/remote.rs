@@ -157,6 +157,15 @@ pub enum Cmd {
     /// Move the queue's song at `from` so it ends up at `to`; with `id`, only if that
     /// song is still at `from`.
     Move { from: usize, to: usize, id: Option<String> },
+    /// Play (from a phone casting here, `ytcast.rs`), unless playing already.
+    Play,
+    /// Pause, unless paused already.
+    Pause,
+    /// A phone cast these songs: play the one at `index`, `start` in, with the others
+    /// around it in the queue.
+    CastPlay { ids: Vec<String>, index: usize, start: Duration },
+    /// The phone's queue of the songs it cast changed: add the songs new to it.
+    CastUpdate { ids: Vec<String> },
 }
 
 pub struct Remote {

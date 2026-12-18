@@ -347,6 +347,16 @@ settings-app-icon-warp = Distorsión
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Deja que un plugin de Stream Deck en este equipo controle la reproducción.
+settings-cast = Transmitir desde el teléfono
+settings-cast-desc = Muestra este equipo en el menú de transmitir de las apps YouTube Music y YouTube de los teléfonos en esta red, como una TV.
+settings-cast-starting = Preparando para recibir transmisiones…
+settings-cast-ready = Aparece como “{ $name }” en el menú de transmitir de las apps YouTube Music y YouTube de los teléfonos en esta red. Si Windows lo pide, permite ytm-rs en el Firewall para redes privadas.
+settings-cast-connected = Un teléfono está transmitiendo a “{ $name }”.
+settings-cast-failed = No se puede transmitir: { $error }
+settings-cast-code = Vincular con código de TV
+settings-cast-code-desc = Para un teléfono que no encuentra este equipo: obtén un código y escríbelo en la app de YouTube, en Configuración › Ver en TV › Ingresar código de TV.
+settings-cast-code-shown = Escribe { $code } en la app de YouTube, en Configuración › Ver en TV › Ingresar código de TV.
+settings-cast-code-get = Obtener código
 settings-lastfm-connected = Haciendo scrobble de lo que reproduces al perfil de { $name }.
 settings-lastfm-allow = Autoriza ytm-rs en la página de Last.fm que se abrió en el navegador.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.

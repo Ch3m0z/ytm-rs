@@ -5,6 +5,11 @@ fn main() {
     theme_presets();
     locales();
     lastfm_key();
+    // The GitHub repository updates come from (`update.rs`): a fork's own builds update
+    // from the fork's releases, not this repository's.
+    println!("cargo:rerun-if-env-changed=YTM_UPDATE_REPO");
+    let repo = std::env::var("YTM_UPDATE_REPO").ok().filter(|r| r.split('/').count() == 2).unwrap_or_else(|| "grapedjuice/ytm-rs".to_owned());
+    println!("cargo:rustc-env=YTM_UPDATE_REPO={repo}");
     // Recognize song's Core Audio tap is macOS 14.2 on: weakly, so the app still starts on
     // older macOS, which it checks before tapping.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {

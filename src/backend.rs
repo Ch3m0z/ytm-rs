@@ -136,6 +136,8 @@ pub enum Req {
     CommentAction { endpoint: String, body: serde_json::Value, tag: String },
     /// Fetch an album/playlist and play it from the start.
     PlayCollection { target: Target },
+    /// Songs a phone cast here (`ytcast.rs`), by video id, for cast `ask`.
+    CastTracks { ids: Vec<String>, ask: u64, part: CastPart },
     /// `at`: start position (non-zero when resuming last session's song). `report`: tell
     /// YouTube about the play (not when picking up a song already counted). `song_of`:
     /// the track, when it's a music video to play as its song version if one is found.
@@ -236,6 +238,7 @@ impl Req {
             Req::Suggestions { .. } => crate::tr!("ui-suggested-songs"),
             Req::Link { .. } => crate::tr!("link-open"),
             Req::PlayCollection { .. } => crate::tr!("settings-playback"),
+            Req::CastTracks { .. } => crate::tr!("settings-playback"),
             Req::Play { .. } => crate::tr!("settings-playback"),
             Req::Prefetch { .. } | Req::StageNext { .. } | Req::GaplessStarted { .. } => crate::tr!("settings-playback"),
             Req::VideoStream { .. } | Req::MusicVideo(_) => crate::tr!("ui-video"),
@@ -267,7 +270,7 @@ impl Req {
 
     /// Background requests fail quietly (logged, no toast).
     fn quiet(&self) -> bool {
-        matches!(self, Req::Suggest { .. } | Req::Suggestions { .. } | Req::Account | Req::Channels | Req::ServerQueue | Req::SongRating { .. } | Req::Art { .. } | Req::Radio { smart: true, .. } | Req::Prefetch { .. } | Req::StageNext { .. } | Req::GaplessStarted { .. } | Req::HomeMore(..) | Req::Lyrics { .. } | Req::Segments { .. } | Req::Heatmap { .. } | Req::HookPreview { .. } | Req::ArtistPicture { .. } | Req::MusicVideo(_) | Req::LyricsExtras { .. } | Req::Comments { .. } | Req::CommentsPage { .. } | Req::CommentAction { .. } | Req::Related { .. } | Req::Reachable | Req::KeptListed { .. } | Req::SongAlbum(_))
+        matches!(self, Req::Suggest { .. } | Req::Suggestions { .. } | Req::Account | Req::Channels | Req::ServerQueue | Req::SongRating { .. } | Req::Art { .. } | Req::Radio { smart: true, .. } | Req::Prefetch { .. } | Req::StageNext { .. } | Req::GaplessStarted { .. } | Req::HomeMore(..) | Req::Lyrics { .. } | Req::Segments { .. } | Req::Heatmap { .. } | Req::HookPreview { .. } | Req::ArtistPicture { .. } | Req::MusicVideo(_) | Req::LyricsExtras { .. } | Req::Comments { .. } | Req::CommentsPage { .. } | Req::CommentAction { .. } | Req::Related { .. } | Req::Reachable | Req::KeptListed { .. } | Req::SongAlbum(_) | Req::CastTracks { .. })
     }
 }
 
@@ -308,6 +311,19 @@ pub enum LinkUse {
     PlayNext,
     /// Its song shows under the search box.
     Preview,
+}
+
+/// Which of a phone's cast songs a `Req::CastTracks` looks up.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CastPart {
+    /// The one to play, at `index` in the phone's list, `start` in.
+    First { index: usize, start: std::time::Duration },
+    /// The songs after it, to the queue's end.
+    After,
+    /// The songs before it, to the queue's start.
+    Before,
+    /// Songs added on the phone, each after the song (`after`) before it there.
+    Added { after: Vec<Option<String>> },
 }
 
 /// What a link turned out to be.
@@ -693,6 +709,8 @@ pub enum Resp {
     Link { link: Link, to: LinkUse, found: Result<LinkTo, String> },
     /// What was asked to play (a `Req::PlayCollection`), its name, and its songs.
     PlayQueue { target: Target, title: String, tracks: Vec<Track> },
+    /// The songs of a `Req::CastTracks`, in its order.
+    CastTracks { ask: u64, part: CastPart, tracks: Vec<Option<Track>> },
     /// `other`: its other version, whose like went with this one.
     Liked { video_id: String, like: bool, other: Option<String> },
     Disliked { video_id: String, skip_generation: Option<u64>, ok: bool },
@@ -2054,6 +2072,18 @@ impl Backend {
                 Req::PlayCollection { target } => {
                     let (title, tracks) = self.tracks_of(&target, me).await?;
                     Resp::PlayQueue { target, title, tracks }
+                }
+                Req::CastTracks { ids, ask, part } => {
+                    use futures_util::StreamExt;
+                    // A few at a time, in the phone's order; one not found is `None`.
+                    let tracks: Vec<Option<Track>> = futures_util::stream::iter(ids.iter())
+                        .map(|id| async move {
+                            ytm::song(api, id, me).await.inspect_err(|e| log::info!("cast: song {id}: {e:#}")).ok().flatten()
+                        })
+                        .buffered(6)
+                        .collect()
+                        .await;
+                    Resp::CastTracks { ask, part, tracks }
                 }
                 Req::Delete { track: t } => {
                     let id = t.id.clone();

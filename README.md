@@ -24,6 +24,13 @@
   </p>
 </div>
 
+> [!NOTE]
+> **This fork adds _Cast from phones_.** The computer shows up under its own name in the cast menu of the YouTube Music (and YouTube) apps on Android and iOS phones on the same network, the way a TV with the YouTube app does. Pick it there and what you play on the phone plays here: the queue, play and pause, skip, seek and volume all follow the phone. It is on by default, in **Settings › Connections › Cast from phones**.
+>
+> How it works ([`src/ytcast.rs`](src/ytcast.rs)): the app answers DIAL searches over SSDP (UDP port 1900) and serves a DIAL description on TCP port 26542, then registers with YouTube's Lounge API as a "YouTube on TV" screen, which is how the phone's commands reach it. Windows asks once to allow ytm-rs through the firewall: allow it on private networks. A phone that doesn't find the computer can link with **Link with TV code** in the same settings section.
+>
+> Windows portable builds of this fork are in its [releases](../../releases); they update only from this fork's releases.
+
 <p align="center">
   <img src="docs/readme/v3/hero.webp" alt="ytm-rs playing the cure by Olivia Rodrigo with synced lyrics in the Apple Music theme, in front of the Home page, with the mini player floating over both" width="100%">
 </p>

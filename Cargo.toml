@@ -78,6 +78,10 @@ liblzma = { version = "0.4.9", features = ["static"] }
 mdns-sd = "0.22.0"
 # Chromecast speakers' control channel is TLS (chromecast.rs); already here for reqwest.
 native-tls = "0.2"
+# Casting from the YouTube Music app on phones (ytcast.rs): SSDP on port 1900, shared with
+# the system's own, and every network the computer is on. Both already built for mdns-sd.
+socket2 = "0.6"
+if-addrs = "0.15"
 # AirPlay 2's transient pairing (SRP over RFC 5054's 3072-bit group) and its
 # encryption (airplay/pair.rs).
 num-bigint = "0.4.8"

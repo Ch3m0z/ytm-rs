@@ -164,20 +164,29 @@ impl App {
     /// Mirror playback to remote clients (a Stream Deck plugin or similar), and keep the
     /// socket open only while the setting is on. Runs every frame; clients are told only
     /// when the snapshot changes.
+    ///
+    /// Phones casting here (`ytcast.rs`) are told the same.
     pub(super) fn sync_remote(&mut self, ctx: &egui::Context) {
-        if !self.remote_enabled {
-            if self.remote.is_running() {
-                self.remote.stop();
-            }
+        if !self.remote_enabled && self.remote.is_running() {
+            self.remote.stop();
+        }
+        if !self.cast_enabled && self.cast.is_running() {
+            self.cast.stop();
+        }
+        if !self.remote_enabled && !self.cast_enabled {
             return;
         }
-        if !self.remote.is_running() {
+        if self.remote_enabled && !self.remote.is_running() {
             let wake = ctx.clone();
             self.remote.start(move || wake.request_repaint());
         }
+        if self.cast_enabled && !self.cast.is_running() {
+            let wake = ctx.clone();
+            self.cast.start(self.backend.data_dir().to_path_buf(), move || wake.request_repaint());
+        }
         let up_next = self.remote.up_next(self.queue.entries.iter().map(|e| &e.track), self.queue.index);
         let track = self.playing_track();
-        self.remote.publish(crate::remote::Snapshot {
+        let snap = crate::remote::Snapshot {
             id: track.map(|t| t.id.clone()),
             index: self.queue.index,
             title: track.map(|t| t.title.clone()).unwrap_or_default(),
@@ -197,10 +206,16 @@ impl App {
             position: self.audio.status.position().as_secs(),
             duration: self.audio.status.duration().map(|d| d.as_secs()).unwrap_or(0),
             up_next,
-        });
+        };
+        if self.cast.is_running() {
+            self.cast.publish(&snap);
+        }
+        if self.remote.is_running() {
+            self.remote.publish(snap);
+        }
         // The window may be hidden, and nothing else would move the position along. Only
         // for a client: with none connected, nobody sees it.
-        if self.playing() && self.remote.has_clients() {
+        if self.playing() && (self.remote.has_clients() || self.cast.has_senders()) {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
     }

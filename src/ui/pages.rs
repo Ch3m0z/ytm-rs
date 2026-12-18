@@ -4672,10 +4672,34 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
 /// Settings › Connections, above Discord's sections (`presence::settings`).
 fn settings_connections(app: &mut App, ui: &mut Ui) {
     let mut remote_enabled = app.remote_enabled;
+    let mut cast_enabled = app.cast_enabled;
     settings_section(ui, tr!("settings-connections"), None, None, |ui| {
         setting_row(ui, tr!("settings-stream-deck"), Some(tr!("settings-stream-deck-desc")), |ui| {
             toggle(ui, &mut remote_enabled, tr!("settings-stream-deck"));
         });
+        divider(ui);
+        let desc = match app.cast.status() {
+            crate::ytcast::Status::Ready(name) if app.cast.senders() > 0 => tr!("settings-cast-connected", name = name.as_str()),
+            crate::ytcast::Status::Ready(name) => tr!("settings-cast-ready", name = name.as_str()),
+            crate::ytcast::Status::Failed(error) => tr!("settings-cast-failed", error = error.as_str()),
+            crate::ytcast::Status::Starting => tr!("settings-cast-starting").to_owned(),
+            crate::ytcast::Status::Off => tr!("settings-cast-desc").to_owned(),
+        };
+        setting_row(ui, tr!("settings-cast"), Some(&desc), |ui| {
+            toggle(ui, &mut cast_enabled, tr!("settings-cast"));
+        });
+        if app.cast_enabled && matches!(app.cast.status(), crate::ytcast::Status::Ready(_)) {
+            divider(ui);
+            let desc = match app.cast.code() {
+                Some(code) => tr!("settings-cast-code-shown", code = code.as_str()),
+                None => tr!("settings-cast-code-desc").to_owned(),
+            };
+            setting_row(ui, tr!("settings-cast-code"), Some(&desc), |ui| {
+                if pill(ui, tr!("settings-cast-code-get"), None, false).clicked() {
+                    app.cast.ask_code();
+                }
+            });
+        }
         divider(ui);
         let busy = app.lastfm_busy.load(Ordering::Relaxed);
         let available = crate::lastfm::available();
@@ -4740,6 +4764,7 @@ fn settings_connections(app: &mut App, ui: &mut Ui) {
         }
     });
     app.remote_enabled = remote_enabled;
+    app.cast_enabled = cast_enabled;
 }
 
 /// Settings › Updates.

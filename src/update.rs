@@ -60,9 +60,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+// The repository is `YTM_UPDATE_REPO` when built (build.rs), grapedjuice/ytm-rs unless set.
+const ALL_RELEASES: &str = concat!("https://api.github.com/repos/", env!("YTM_UPDATE_REPO"), "/releases");
+const BY_TAG: &str = concat!("https://api.github.com/repos/", env!("YTM_UPDATE_REPO"), "/releases/tags/v");
+pub const RELEASES: &str = concat!("https://github.com/", env!("YTM_UPDATE_REPO"), "/releases");
 
 /// The first argument of the staged helper (see [`apply_main`]).
 const APPLY_FLAG: &str = "--apply-update";

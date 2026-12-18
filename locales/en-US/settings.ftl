@@ -422,6 +422,16 @@ settings-app-icon-warp = Warp
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Let a Stream Deck plugin on this computer control playback.
+settings-cast = Cast from phones
+settings-cast-desc = Show this computer in the cast menu of the YouTube Music and YouTube apps on phones on this network, as a TV is.
+settings-cast-starting = Getting ready to be cast to…
+settings-cast-ready = Shows up as “{ $name }” in the cast menu of the YouTube Music and YouTube apps on phones on this network. Allow ytm-rs through Windows Firewall on private networks if Windows asks.
+settings-cast-connected = A phone is casting to “{ $name }”.
+settings-cast-failed = Casting isn't available: { $error }
+settings-cast-code = Link with TV code
+settings-cast-code-desc = For a phone that doesn't find this computer: get a code and type it in the YouTube app, under Settings › Watch on TV › Enter TV code.
+settings-cast-code-shown = Type { $code } in the YouTube app, under Settings › Watch on TV › Enter TV code.
+settings-cast-code-get = Get code
 settings-lastfm-connected = Scrobbling what you play to { $name }'s profile.
 settings-lastfm-allow = Allow ytm-rs on the Last.fm page that opened in your browser.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.

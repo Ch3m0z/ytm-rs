@@ -60,6 +60,7 @@ mod playlist_export;
 mod preset;
 mod recognize;
 mod remote;
+mod ytcast;
 mod shader;
 mod sing;
 mod sources;
