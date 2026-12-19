@@ -113,11 +113,6 @@ impl Cast {
         self.stop.is_some()
     }
 
-    /// Whether a phone is connected, which the position is sent to as it moves.
-    pub fn has_senders(&self) -> bool {
-        self.is_running() && self.senders.load(Ordering::Relaxed) > 0
-    }
-
     pub fn senders(&self) -> usize {
         if self.is_running() { self.senders.load(Ordering::Relaxed) } else { 0 }
     }

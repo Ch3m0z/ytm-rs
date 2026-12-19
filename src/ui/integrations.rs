@@ -215,7 +215,11 @@ impl App {
         }
         // The window may be hidden, and nothing else would move the position along. Only
         // for a client: with none connected, nobody sees it.
-        if self.playing() && (self.remote.has_clients() || self.cast.has_senders()) {
+        // Not for a phone casting here: it counts the position on itself between what it's
+        // told (a pause, a seek, the next song all wake the app anyway). Waking a hidden
+        // window every second for it paged the trimmed app back in, and on a PC short of
+        // memory the music stuttered while another window was in front.
+        if self.playing() && self.remote.has_clients() {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
     }
