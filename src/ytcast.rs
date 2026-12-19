@@ -1171,6 +1171,13 @@ async fn forward_state(shared: Arc<Shared>, mut state: watch::Receiver<Snapshot>
 
 // --- DIAL ---------------------------------------------------------------------------
 
+/// Whether a DIAL request with this `Origin` is let through: not from a web page (DIAL
+/// 2.1's rule), so the apps' `package:com.google.ios.youtube` and the like are.
+fn dial_origin_allowed(origin: &str) -> bool {
+    let o = origin.trim().to_ascii_lowercase();
+    !(o.starts_with("http:") || o.starts_with("https:") || o.starts_with("file:") || o == "null")
+}
+
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
 }
@@ -1251,9 +1258,13 @@ async fn respond(stream: &mut TcpStream, status: &str, headers: &[(&str, String)
 
 async fn dial_request(mut stream: TcpStream, peer: SocketAddr, shared: &Shared, uuid: &str) -> anyhow::Result<()> {
     let req = read_request(&mut stream).await?;
-    // A web page could post a pairing code of its owner's here: anything a browser sends
-    // (it says where from) is refused.
-    if req.header("origin").is_some() {
+    // A web page could post a pairing code of its owner's here: what a browser sends from
+    // a page (an http, https or file origin) is refused, as DIAL says. The YouTube apps
+    // send an origin too, `package:` and the app's id, which is let through.
+    if let Some(origin) = req.header("origin")
+        && !dial_origin_allowed(origin)
+    {
+        log::info!("cast: refused a DIAL request from {peer} with origin {origin}");
         return respond(&mut stream, "403 Forbidden", &[], "").await;
     }
     let local = stream.local_addr()?;
@@ -1301,16 +1312,24 @@ async fn dial_request(mut stream: TcpStream, peer: SocketAddr, shared: &Shared, 
             respond(&mut stream, "200 OK", &[("Content-Type", "application/xml; charset=utf-8".into()), ("Application-URL", format!("{base}/apps/")), ("Access-Control-Expose-Headers", "Application-URL".into())], &xml).await
         }
         ("GET", "/apps/YouTube") => {
-            let xml = concat!(
-                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
-                "<service xmlns=\"urn:dial-multiscreen-org:schemas:dial\" dialVer=\"1.7\">\n",
-                "  <name>YouTube</name>\n",
-                "  <options allowStop=\"false\"/>\n",
-                "  <state>running</state>\n",
-                "  <link rel=\"run\" href=\"run\"/>\n",
-                "</service>\n"
+            // As a TV's YouTube app says it: with the screen phones join (the YouTube app's,
+            // which YouTube Music casts to as well).
+            let extra = shared
+                .session("cl")
+                .and_then(|s| {
+                    let screen = s.bind.lock().unwrap().screen_id.clone()?;
+                    Some(format!(
+                        "<additionalData><brand>{BRAND}</brand><model>{model}</model><screenId>{screen}</screenId><theme>cl</theme><deviceId>{device}</deviceId></additionalData>",
+                        model = xml_escape(MODEL),
+                        screen = xml_escape(&screen),
+                        device = xml_escape(&s.device_id),
+                    ))
+                })
+                .unwrap_or_default();
+            let xml = format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<service xmlns=\"urn:dial-multiscreen-org:schemas:dial\" dialVer=\"2.1\"><name>YouTube</name><options allowStop=\"false\"/><state>running</state><link rel=\"run\" href=\"run\"/>{extra}</service>\n"
             );
-            respond(&mut stream, "200 OK", &[("Content-Type", "application/xml; charset=utf-8".into())], xml).await
+            respond(&mut stream, "200 OK", &[("Content-Type", "text/xml; charset=utf-8".into())], &xml).await
         }
         ("POST", "/apps/YouTube") => {
             let body = String::from_utf8_lossy(&req.body).into_owned();
@@ -1502,6 +1521,16 @@ mod tests {
         assert_eq!(list_index(&list, "a"), Some(2));
         assert_eq!(list_index(&list, "b"), Some(1));
         assert_eq!(list_index(&list, "z"), None);
+    }
+
+    #[test]
+    fn apps_get_through_and_web_pages_dont() {
+        assert!(dial_origin_allowed("package:com.google.android.youtube"));
+        assert!(dial_origin_allowed("package:com.google.ios.youtubemusic"));
+        assert!(!dial_origin_allowed("https://evil.example"));
+        assert!(!dial_origin_allowed("HTTP://192.168.1.2"));
+        assert!(!dial_origin_allowed("file://"));
+        assert!(!dial_origin_allowed("null"));
     }
 
     #[test]
