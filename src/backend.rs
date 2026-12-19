@@ -2076,9 +2076,10 @@ impl Backend {
                 Req::CastTracks { ids, ask, part } => {
                     use futures_util::StreamExt;
                     // A few at a time, in the phone's order; one not found is `None`.
-                    let tracks: Vec<Option<Track>> = futures_util::stream::iter(ids.iter())
-                        .map(|id| async move {
-                            ytm::song(api, id, me).await.inspect_err(|e| log::info!("cast: song {id}: {e:#}")).ok().flatten()
+                    // Owned ids: a closure over borrowed ones isn't general enough to be spawned.
+                    let tracks: Vec<Option<Track>> = futures_util::stream::iter(ids)
+                        .map(|id: String| async move {
+                            ytm::song(api, &id, me).await.inspect_err(|e| log::info!("cast: song {id}: {e:#}")).ok().flatten()
                         })
                         .buffered(6)
                         .collect()
